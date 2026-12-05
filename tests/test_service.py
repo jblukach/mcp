@@ -159,6 +159,16 @@ class GeoLookupTests(unittest.TestCase):
             attribution["response_schema"]["required"],
         )
         self.assertIn("Duplicate", attribution["response_summary"])
+        for section in ("addresses", "domains"):
+            source_schema = attribution["response_schema"]["properties"]["attribution"][
+                "properties"
+            ][section]["properties"]["sources"]["items"]
+            self.assertEqual(source_schema["type"], "object")
+            self.assertEqual(source_schema["required"], ["source", "status"])
+            self.assertEqual(
+                source_schema["properties"],
+                {"source": {"type": "string"}, "status": {"type": "string"}},
+            )
 
         ips = json.loads(asyncio.run(self.service.get_api_instructions("ips")))
         self.assertEqual(ips["mcp"]["tool_name"], "ips_lookup")

@@ -428,7 +428,14 @@ ENDPOINTS = {
                                 "count": {"type": "integer"},
                                 "sources": {
                                     "type": "array",
-                                    "items": {"type": "string"},
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "source": {"type": "string"},
+                                            "status": {"type": "string"},
+                                        },
+                                        "required": ["source", "status"],
+                                    },
                                 },
                             },
                             "required": ["count", "sources"],
@@ -439,7 +446,14 @@ ENDPOINTS = {
                                 "count": {"type": "integer"},
                                 "sources": {
                                     "type": "array",
-                                    "items": {"type": "string"},
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "source": {"type": "string"},
+                                            "status": {"type": "string"},
+                                        },
+                                        "required": ["source", "status"],
+                                    },
                                 },
                             },
                             "required": ["count", "sources"],
@@ -450,8 +464,8 @@ ENDPOINTS = {
             },
             "required": ["attribution"],
         },
-        "response_summary": "Returns the packaged attribution snapshot. Its attribution object contains addresses and domains sections, each with a count of source rows and a sources array of attribution values. Duplicate attribution values are retained and counted separately. The source values correspond to the attribution entries returned by the ips and dns endpoints. The HTTP response body contains the snapshot JSON.",
-        "agent_instructions": "Send GET https://api.lukach.io/osint to retrieve the current OSINT source attribution snapshot; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is standalone. Use a regional URL when a specific region is requested. Parse the JSON response body: under attribution, addresses and domains each include a count of source rows and a sources array. Counts include duplicate source rows; the source values correspond to attribution values returned by ips and dns searches. This is a packaged snapshot, not a live aggregation. This endpoint is HTTP-only and does not expose an MCP tool. Authorized AWS Lambda callers can invoke attrib in us-east-1, us-east-2, or us-west-2; direct invocation returns an API Gateway-style envelope, so parse its body field.",
+        "response_summary": "Returns the packaged attribution snapshot. Its attribution object contains addresses and domains sections, each with a count of source rows and a sources array of objects containing source and status. Duplicate source rows are retained and counted separately. Source values correspond to attribution entries returned by the ips and dns endpoints; status reports whether each source is on or in error. The HTTP response body contains the snapshot JSON.",
+        "agent_instructions": "Send GET https://api.lukach.io/osint to retrieve the current OSINT source attribution snapshot; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is standalone. Use a regional URL when a specific region is requested. Parse the JSON response body: under attribution, addresses and domains each include a count of source rows and a sources array whose entries contain source and status. Counts include duplicate source rows; source values correspond to attribution values returned by ips and dns searches, and status reports whether each source is on or in error. This is a packaged snapshot, not a live aggregation. This endpoint is HTTP-only and does not expose an MCP tool. Authorized AWS Lambda callers can invoke attrib in us-east-1, us-east-2, or us-west-2; direct invocation returns an API Gateway-style envelope, so parse its body field.",
     },
     "ips": {
         "endpoint": "https://api.lukach.io/osint/ips",

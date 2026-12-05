@@ -127,7 +127,9 @@ Geo responses include ordered `results`; each successful entry can contain `asn.
 - `GET https://api.lukach.io/osint/ips` or `POST /osint/ips` looks up OSINT
   listed IPs and nearby listed addresses. It accepts the same GET path/query
   and POST `ip`/`ips` forms, and exposes the MCP tool `ips_lookup`.
-- `GET https://api.lukach.io/osint` returns source attribution metadata.
+- `GET https://api.lukach.io/osint` returns source attribution metadata. The
+  `addresses` and `domains` sections include a count and source entries with
+  `source` and `status` fields (`on` or `error`).
 
 These are API endpoint instructions, not proxies hosted by this discovery
 service. Use `get_api_instructions("cidr")`, `get_api_instructions("osint")`,
