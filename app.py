@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 import os
 
+os.environ.setdefault('JSII_RUNTIME_PACKAGE_CACHE_ROOT', os.path.expanduser('~/.jsii-package-cache'))
+
 import aws_cdk as cdk
 
 from mcp.mcp_stack import McpStack
 
-
 app = cdk.App()
+
 for stack_name, region in (
     ("McpStackUSE1", "us-east-1"),
     ("McpStack", "us-east-2"),

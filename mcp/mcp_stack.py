@@ -163,7 +163,7 @@ class McpStack(Stack):
             assumed_by = _iam.WebIdentityPrincipal(provider.open_id_connect_provider_arn).with_conditions(
                 {
                     "StringLike": {
-                        "token.actions.githubusercontent.com:sub": "repo:jblukach/mcp:*"
+                        "token.actions.githubusercontent.com:sub": "repo:jblukach@84751182/mcp@1249234990:*"
                     }
                 }
             )

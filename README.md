@@ -29,9 +29,15 @@ Returns a JSON array of available endpoint names.
 **Response:**
 ```json
 {
-  "available_endpoints": ["geo"]
+  "available_endpoints": ["cidr", "dns", "geo", "ips", "osint"]
 }
 ```
+
+Available endpoint names are `cidr`, `dns`, `geo`, `ips`, and `osint`. Use
+`get_api_instructions(endpoint_name)` for each endpoint's request and response
+details. `cidr` and `ips` also accept MCP JSON-RPC
+requests at their corresponding API paths; the other OSINT endpoints are
+accessed directly over HTTP.
 
 ### `get_api_instructions(endpoint_name: str)`
 Returns the full API blueprint for a specific endpoint, including:
@@ -90,7 +96,7 @@ Returns the full API blueprint for a specific endpoint, including:
 ```
 
 ### `geo_lookup(ip: str | None, ips: list[str] | None)`
-Looks up one IP address or an ordered list of addresses through the Geo API. The result preserves Geo's `results`, `requested_count`, attribution, timestamp, region, and entry-level error fields.
+Looks up one IP address or an ordered list of addresses through the Geo API. The result preserves Geo's `results`, `requested_count`, attribution, database timestamps, serving region, and entry-level error fields.
 
 **Parameters:**
 - `ip` (string, optional): One IPv4 or IPv6 address
@@ -108,7 +114,27 @@ This MCP service exposes `geo_lookup` at `https://api.lukach.io/mcp?endpoint=geo
 
 MCP requests require `Content-Type: application/json` and an `Accept` header containing both `application/json` and `text/event-stream`.
 
-Geo responses include ordered `results`; each successful entry can contain `asn.id`, `asn.org`, `asn.net`, `geo.country`, `geo.state`, `geo.city`, and `geo.cidr`. Top-level responses include `requested_count`, MaxMind attribution, `timestamp_utc`, serving `region`, and `geolite2-asn.mmdb` / `geolite2-city.mmdb` metadata when available. Invalid addresses are returned in order with entry-level `error` values.
+Geo responses include ordered `results`; each successful entry can contain `asn.id`, `asn.org`, `asn.net`, `geo.country`, `geo.state`, `geo.city`, and `geo.cidr`. Top-level responses include `requested_count`, MaxMind attribution, and the `geolite2-asn.mmdb` / `geolite2-city.mmdb` database timestamps and serving `region` when available. Invalid addresses are returned in order with entry-level `error` values.
+
+## Additional API endpoints
+
+- `GET https://api.lukach.io/cidr` or `POST /cidr` looks up matching AWS IP
+  prefixes. GET also accepts `/cidr/{ip}` and `?ip=...`; POST accepts `ip` or
+  `ips`. The endpoint exposes the MCP tool `cidr_lookup`.
+- `GET https://api.lukach.io/osint/dns/{domain}` searches for related domains.
+  Supply a single ASCII or punycode domain with exactly one dot; subdomains
+  are not accepted.
+- `GET https://api.lukach.io/osint/ips` or `POST /osint/ips` looks up OSINT
+  listed IPs and nearby listed addresses. It accepts the same GET path/query
+  and POST `ip`/`ips` forms, and exposes the MCP tool `ips_lookup`.
+- `GET https://api.lukach.io/osint` returns source attribution metadata.
+
+These are API endpoint instructions, not proxies hosted by this discovery
+service. Use `get_api_instructions("cidr")`, `get_api_instructions("osint")`,
+`get_api_instructions("ips")`, or `get_api_instructions("dns")`
+for full schemas, examples, limits, and response fields.
+For direct MCP requests to `cidr` and `ips`, use the endpoint's `mcp.endpoint`,
+`mcp.protocol_version`, `mcp.headers`, and `mcp.tool_call_example` values.
 
 Valid duplicate IPs are deduplicated for GeoLite2 database reads, but the response retains duplicate entries in the original input order and includes them in `requested_count`. Remove duplicates before a request when repeated result entries are not needed; they still count toward the request limit.
 
@@ -163,7 +189,7 @@ Use api-lukach-io to geolocate 8.8.8.8 and return the city, state, country, and 
 ## Deployment
 
 ### Prerequisites
-- AWS CDK v2.260+
+- AWS CDK v2.278+
 - Python 3.12+
 - fastmcp and mangum packages in `packages-use1-lukach-io`, `packages-use2-lukach-io`, and `packages-usw2-lukach-io` S3 buckets as layer zips
 - SSM parameter `/account/api` containing cross-account API Gateway account ID

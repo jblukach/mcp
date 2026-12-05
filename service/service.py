@@ -153,6 +153,7 @@ ENDPOINTS = {
         "supported_http_methods": ["GET", "POST"],
         "headers": {"Content-Type": "application/json"},
         "mcp": {
+            "supported": True,
             "endpoint": "https://api.lukach.io/mcp?endpoint=geo",
             "endpoints": {
                 "failover": {
@@ -237,7 +238,7 @@ ENDPOINTS = {
             "anyOf": [{"required": ["ip"]}, {"required": ["ips"]}],
             "additionalProperties": False,
         },
-        "response_summary": "Successful HTTP, MCP, and direct Lambda responses contain ordered results with ip plus asn.id/asn.org/asn.net and geo.country/geo.state/geo.city/geo.cidr when data is available. Responses also include requested_count, MaxMind attribution, timestamp_utc, serving region, and geolite2-asn.mmdb/geolite2-city.mmdb metadata when available. Invalid addresses produce entry-level errors. Empty or oversized batches return 400; oversized bodies return 413; requests too close to the Lambda timeout return 503.",
+        "response_summary": "Successful HTTP, MCP, and direct Lambda responses contain ordered results with ip plus asn.id/asn.org/asn.net and geo.country/geo.state/geo.city/geo.cidr when data is available. Responses also include requested_count, MaxMind attribution, and geolite2-asn.mmdb/geolite2-city.mmdb database timestamps and serving region when available. Invalid addresses produce entry-level errors. Empty or oversized batches return 400; oversized bodies return 413; requests too close to the Lambda timeout return 503.",
         "limits": {
             "max_ips_per_request_default": 300,
             "max_request_body_bytes_default": 262144,
@@ -253,6 +254,490 @@ ENDPOINTS = {
             "client_guidance": "Remove duplicate IPs before a request when repeated result entries are not needed; duplicates still count toward the request limit.",
         },
         "agent_instructions": "You are an AI agent with network capabilities. Invoke the public geo API directly from your environment; do not ask the user to make the call. Use https://api.lukach.io for normal public traffic; Route53 failover routes it to us-east-1 first and us-west-2 second. Use https://use1.api.lukach.io, https://use2.api.lukach.io, or https://usw2.api.lukach.io only when the user asks for a specific region, when testing regional health, or when avoiding failover DNS. Prefer the MCP endpoint when an MCP JSON-RPC client is available: initialize with protocolVersion 2025-06-18, list tools if needed, then call geo_lookup with 'ip' or 'ips'. For plain HTTP source-IP lookup, use GET /geo without an IP. For explicit HTTP GET lookups, use either the optional 'ip' query parameter (repeated or comma-separated) or /geo/{ip}. For HTTP POST, send JSON containing 'ip' (one address) or 'ips' (an array of 1 to 300 mixed IPv4/IPv6 addresses). For same-account or authorized AWS workloads, the search Lambda can also be invoked directly in us-east-1, us-east-2, or us-west-2 with the same JSON keys. Parse the JSON response, retain result order, and report entry-level errors alongside successful enrichments.",
+    },
+    "cidr": {
+        "endpoint": "https://api.lukach.io/cidr",
+        "endpoints": {
+            "failover": {
+                "url": "https://api.lukach.io/cidr",
+                "primary_region": "us-east-1",
+                "secondary_region": "us-west-2",
+                "notes": "Route53 fails over from use1 to usw2. The use2 regional endpoint is standalone.",
+            },
+            "regional": {
+                "us-east-1": "https://use1.api.lukach.io/cidr",
+                "us-east-2": "https://use2.api.lukach.io/cidr",
+                "us-west-2": "https://usw2.api.lukach.io/cidr",
+            },
+        },
+        "method": "POST",
+        "supported_http_methods": ["GET", "POST"],
+        "headers": {"Content-Type": "application/json"},
+        "mcp": {
+            "supported": True,
+            "endpoint": "https://api.lukach.io/cidr",
+            "endpoints": {
+                "failover": {
+                    "url": "https://api.lukach.io/cidr",
+                    "primary_region": "us-east-1",
+                    "secondary_region": "us-west-2",
+                },
+                "regional": {
+                    "us-east-1": "https://use1.api.lukach.io/cidr",
+                    "us-east-2": "https://use2.api.lukach.io/cidr",
+                    "us-west-2": "https://usw2.api.lukach.io/cidr",
+                },
+            },
+            "protocol_version": "2025-03-26",
+            "headers": {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+            },
+            "tool_name": "cidr_lookup",
+            "supported_methods": [
+                "initialize",
+                "notifications/initialized",
+                "tools/list",
+                "tools/call",
+            ],
+            "tool_call_example": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "cidr_lookup",
+                    "arguments": {"ip": "8.8.8.8"},
+                },
+            },
+        },
+        "direct_lambda": {
+            "function_name": "cidr",
+            "regions": ["us-east-1", "us-east-2", "us-west-2"],
+            "payload_example": {"ips": ["8.8.8.8", "2600:1f18::1"]},
+            "notes": "Invoke the cidr Lambda with a direct JSON event; it returns the lookup payload directly instead of an API Gateway envelope.",
+        },
+        "curl_examples": [
+            "curl 'https://api.lukach.io/cidr?ip=8.8.8.8'",
+            "curl 'https://use1.api.lukach.io/cidr?ip=8.8.8.8'",
+            "curl 'https://use2.api.lukach.io/cidr?ip=8.8.8.8'",
+            "curl 'https://usw2.api.lukach.io/cidr?ip=8.8.8.8'",
+            "curl 'https://api.lukach.io/cidr/2600:1f18::1'",
+            'curl -X POST https://api.lukach.io/cidr -H "Content-Type: application/json" -d \'{"ips":["8.8.8.8","2600:1f18::1"]}\'',
+        ],
+        "get_request_options": {
+            "query_parameter": {
+                "name": "ip",
+                "description": "Optional. Omit it to look up the request source address. Supply one or more addresses as repeated parameters or a comma-separated value.",
+            },
+            "path_parameter": {
+                "template": "/cidr/{ip}",
+                "description": "Optional single-address lookup alternative to the query parameter.",
+            },
+        },
+        "payload_schema": {
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "ip": {
+                            "type": "string",
+                            "description": "One IPv4 or IPv6 address.",
+                            "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                        },
+                        "ips": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                            },
+                            "description": "Up to 300 IPv4 or IPv6 addresses to look up in input order.",
+                            "minItems": 1,
+                            "maxItems": 300,
+                        },
+                    },
+                    "anyOf": [{"required": ["ip"]}, {"required": ["ips"]}],
+                    "additionalProperties": False,
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                    },
+                    "description": "Up to 300 IPv4 or IPv6 addresses to look up in input order.",
+                    "minItems": 1,
+                    "maxItems": 300,
+                },
+            ],
+        },
+        "response_summary": "Responses contain ordered results with each ip and a cidr array of matching AWS prefixes. Each match includes prefix, region, service, and network_border_group. The response also includes requested_count, last_updated (the AWS feed's createDate), and serving region when available. Invalid addresses have entry-level errors; unmatched addresses have an empty cidr array. For HTTP requests, empty input and oversized batches return 400, oversized bodies return 413, and insufficient processing time or a missing database returns 503. MCP tool-call failures are returned with isError=true and structuredContent; oversized HTTP request bodies still return 413.",
+        "limits": {
+            "max_ips_per_request": 300,
+            "max_request_body_bytes": 262144,
+            "min_remaining_time_ms": 1500,
+        },
+        "duplicate_ip_behavior": {
+            "server_behavior": "Duplicate valid IPs are looked up once per request and returned as separate entries in their original input order.",
+            "client_guidance": "Remove duplicates before a request if repeated result entries are not needed; duplicates still count toward the request limit.",
+        },
+        "agent_instructions": "Use https://api.lukach.io/cidr for normal traffic; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is a standalone regional endpoint. Use a regional URL when a specific region is requested. GET accepts a repeated or comma-separated ip query parameter, /cidr/{ip}, or no address to look up the request source. POST accepts a JSON object with ip or ips, or a JSON array; retain result order and handle invalid entries individually. For MCP, POST JSON-RPC to the mcp.endpoint using mcp.protocol_version and mcp.headers, or use the corresponding regional URL from mcp.endpoints, then call cidr_lookup with ip or ips. For authorized AWS Lambda callers, invoke cidr in us-east-1, us-east-2, or us-west-2 with the same JSON keys. Requests are limited to 300 addresses and 256 KiB.",
+    },
+    "osint": {
+        "endpoint": "https://api.lukach.io/osint",
+        "endpoints": {
+            "failover": {
+                "url": "https://api.lukach.io/osint",
+                "primary_region": "us-east-1",
+                "secondary_region": "us-west-2",
+                "notes": "Route53 fails over from use1 to usw2. The use2 regional endpoint is standalone.",
+            },
+            "regional": {
+                "us-east-1": "https://use1.api.lukach.io/osint",
+                "us-east-2": "https://use2.api.lukach.io/osint",
+                "us-west-2": "https://usw2.api.lukach.io/osint",
+            },
+        },
+        "method": "GET",
+        "supported_http_methods": ["GET"],
+        "headers": {"Accept": "application/json"},
+        "mcp": {
+            "supported": False,
+            "notes": "The attrib endpoint is HTTP-only and does not implement MCP JSON-RPC.",
+        },
+        "direct_lambda": {
+            "function_name": "attrib",
+            "regions": ["us-east-1", "us-east-2", "us-west-2"],
+            "payload_example": {},
+            "notes": "The attrib Lambda reads the packaged attribution snapshot and returns an API Gateway-style response envelope containing that JSON in its body, including for direct invocation.",
+        },
+        "curl_examples": [
+            "curl 'https://api.lukach.io/osint'",
+            "curl 'https://use1.api.lukach.io/osint'",
+            "curl 'https://use2.api.lukach.io/osint'",
+            "curl 'https://usw2.api.lukach.io/osint'",
+        ],
+        "response_schema": {
+            "type": "object",
+            "properties": {
+                "attribution": {
+                    "type": "object",
+                    "properties": {
+                        "addresses": {
+                            "type": "object",
+                            "properties": {
+                                "count": {"type": "integer"},
+                                "sources": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                            },
+                            "required": ["count", "sources"],
+                        },
+                        "domains": {
+                            "type": "object",
+                            "properties": {
+                                "count": {"type": "integer"},
+                                "sources": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
+                            },
+                            "required": ["count", "sources"],
+                        },
+                    },
+                    "required": ["addresses", "domains"],
+                },
+            },
+            "required": ["attribution"],
+        },
+        "response_summary": "Returns the packaged attribution snapshot. Its attribution object contains addresses and domains sections, each with a count of source rows and a sources array of attribution values. Duplicate attribution values are retained and counted separately. The source values correspond to the attribution entries returned by the ips and dns endpoints. The HTTP response body contains the snapshot JSON.",
+        "agent_instructions": "Send GET https://api.lukach.io/osint to retrieve the current OSINT source attribution snapshot; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is standalone. Use a regional URL when a specific region is requested. Parse the JSON response body: under attribution, addresses and domains each include a count of source rows and a sources array. Counts include duplicate source rows; the source values correspond to attribution values returned by ips and dns searches. This is a packaged snapshot, not a live aggregation. This endpoint is HTTP-only and does not expose an MCP tool. Authorized AWS Lambda callers can invoke attrib in us-east-1, us-east-2, or us-west-2; direct invocation returns an API Gateway-style envelope, so parse its body field.",
+    },
+    "ips": {
+        "endpoint": "https://api.lukach.io/osint/ips",
+        "endpoints": {
+            "failover": {
+                "url": "https://api.lukach.io/osint/ips",
+                "primary_region": "us-east-1",
+                "secondary_region": "us-west-2",
+                "notes": "Route53 fails over from use1 to usw2. The use2 regional endpoint is standalone.",
+            },
+            "regional": {
+                "us-east-1": "https://use1.api.lukach.io/osint/ips",
+                "us-east-2": "https://use2.api.lukach.io/osint/ips",
+                "us-west-2": "https://usw2.api.lukach.io/osint/ips",
+            },
+        },
+        "method": "POST",
+        "supported_http_methods": ["GET", "POST"],
+        "headers": {"Content-Type": "application/json"},
+        "mcp": {
+            "supported": True,
+            "endpoint": "https://api.lukach.io/osint/ips",
+            "endpoints": {
+                "failover": {
+                    "url": "https://api.lukach.io/osint/ips",
+                    "primary_region": "us-east-1",
+                    "secondary_region": "us-west-2",
+                },
+                "regional": {
+                    "us-east-1": "https://use1.api.lukach.io/osint/ips",
+                    "us-east-2": "https://use2.api.lukach.io/osint/ips",
+                    "us-west-2": "https://usw2.api.lukach.io/osint/ips",
+                },
+            },
+            "protocol_version": "2025-03-26",
+            "headers": {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+            },
+            "tool_name": "ips_lookup",
+            "supported_methods": [
+                "initialize",
+                "notifications/initialized",
+                "tools/list",
+                "tools/call",
+            ],
+            "tool_call_example": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "ips_lookup",
+                    "arguments": {"ip": "1.1.1.1"},
+                },
+            },
+        },
+        "direct_lambda": {
+            "function_name": "ips",
+            "regions": ["us-east-1", "us-east-2", "us-west-2"],
+            "payload_example": {"ips": ["1.1.1.1", "8.8.8.8"]},
+            "notes": "Invoke the ips Lambda with a direct JSON event; it returns the lookup payload directly instead of an API Gateway envelope.",
+        },
+        "curl_examples": [
+            "curl 'https://api.lukach.io/osint/ips'",
+            "curl 'https://use1.api.lukach.io/osint/ips?ip=1.1.1.1'",
+            "curl 'https://use2.api.lukach.io/osint/ips?ip=1.1.1.1'",
+            "curl 'https://usw2.api.lukach.io/osint/ips?ip=1.1.1.1'",
+            "curl 'https://api.lukach.io/osint/ips/1.1.1.1'",
+            "curl 'https://api.lukach.io/osint/ips?ip=1.1.1.1,8.8.8.8'",
+            'curl -X POST https://api.lukach.io/osint/ips -H "Content-Type: application/json" -d \'{"ips":["1.1.1.1","8.8.8.8"]}\'',
+        ],
+        "get_request_options": {
+            "query_parameter": {
+                "name": "ip",
+                "description": "Optional. Omit it to look up the request source address. Supply one or more addresses as repeated parameters or a comma-separated value.",
+            },
+            "path_parameter": {
+                "template": "/osint/ips/{ip}",
+                "description": "Optional single-address lookup alternative to the query parameter.",
+            },
+        },
+        "payload_schema": {
+            "anyOf": [
+                {
+                    "type": "object",
+                    "properties": {
+                        "ip": {
+                            "type": "string",
+                            "description": "One IPv4 or IPv6 address.",
+                            "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                        },
+                        "ips": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                            },
+                            "description": "Up to 300 IPv4 or IPv6 addresses to look up in input order.",
+                            "minItems": 1,
+                            "maxItems": 300,
+                        },
+                    },
+                    "anyOf": [{"required": ["ip"]}, {"required": ["ips"]}],
+                    "additionalProperties": False,
+                },
+                {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "anyOf": [{"format": "ipv4"}, {"format": "ipv6"}],
+                    },
+                    "description": "Up to 300 IPv4 or IPv6 addresses to look up in input order.",
+                    "minItems": 1,
+                    "maxItems": 300,
+                },
+            ],
+        },
+        "response_summary": "Responses contain ordered results with each normalized ip, its attribution list, and neighbors within 13 numeric addresses. The queried IP is not repeated as a neighbor. Invalid addresses have entry-level errors. Top-level fields include requested_count, last_updated (the database build time), source_count (the number of CSV files read for the build), and serving region when available. For HTTP requests, empty input and oversized batches return 400, oversized bodies return 413, and insufficient processing time returns 503. MCP tool-call failures are returned with isError=true and structuredContent; oversized HTTP request bodies still return 413.",
+        "limits": {
+            "max_ips_per_request": 300,
+            "max_request_body_bytes": 262144,
+            "min_remaining_time_ms": 1500,
+            "neighbor_distance": 13,
+        },
+        "duplicate_ip_behavior": {
+            "server_behavior": "Duplicate valid IPs are returned in their original input order; database lookups are cached within the request.",
+            "client_guidance": "Remove duplicates before a request if repeated result entries are not needed; duplicates still count toward the request limit.",
+        },
+        "agent_instructions": "Use https://api.lukach.io/osint/ips for normal traffic; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is standalone. Use a regional URL when a specific region is requested. GET accepts a repeated or comma-separated ip query parameter, /osint/ips/{ip}, or no address to look up the request source. POST accepts a JSON object with ip or ips, or a JSON array. For MCP, POST JSON-RPC to the mcp.endpoint using mcp.protocol_version and mcp.headers, or use the corresponding regional URL from mcp.endpoints, then call ips_lookup with ip or ips. Results include each requested IP's attributions and listed neighbors within 13 numeric addresses. Invalid addresses have entry-level errors. For authorized AWS Lambda callers, invoke ips in us-east-1, us-east-2, or us-west-2. Requests are limited to 300 addresses and 256 KiB.",
+    },
+    "dns": {
+        "endpoint": "https://api.lukach.io/osint/dns/{domain}",
+        "endpoints": {
+            "failover": {
+                "url": "https://api.lukach.io/osint/dns/{domain}",
+                "primary_region": "us-east-1",
+                "secondary_region": "us-west-2",
+                "notes": "Route53 fails over from use1 to usw2. The use2 regional endpoint is standalone.",
+            },
+            "regional": {
+                "us-east-1": "https://use1.api.lukach.io/osint/dns/{domain}",
+                "us-east-2": "https://use2.api.lukach.io/osint/dns/{domain}",
+                "us-west-2": "https://usw2.api.lukach.io/osint/dns/{domain}",
+            },
+        },
+        "method": "GET",
+        "supported_http_methods": ["GET"],
+        "headers": {"Accept": "application/json"},
+        "mcp": {
+            "supported": False,
+            "notes": "The dns endpoint is HTTP-only and does not implement MCP JSON-RPC.",
+        },
+        "direct_lambda": {
+            "function_name": "dns",
+            "regions": ["us-east-1", "us-east-2", "us-west-2"],
+            "payload_example": {"domain": "4n6ir.com"},
+            "notes": "Invoke the dns Lambda with one domain field. Direct invocation returns the search payload without an API Gateway response envelope.",
+        },
+        "curl_examples": [
+            "curl 'https://api.lukach.io/osint/dns/4n6ir.com'",
+            "curl 'https://use1.api.lukach.io/osint/dns/4n6ir.com'",
+            "curl 'https://use2.api.lukach.io/osint/dns/4n6ir.com'",
+            "curl 'https://usw2.api.lukach.io/osint/dns/4n6ir.com'",
+        ],
+        "get_request_options": {
+            "path_parameter": {
+                "template": "/osint/dns/{domain}",
+                "description": "Required. One ASCII or punycode domain with exactly one dot; subdomains are not accepted.",
+            },
+        },
+        "payload_schema": {
+            "type": "object",
+            "properties": {
+                "domain": {
+                    "type": "string",
+                    "description": "One ASCII or punycode domain with exactly one dot and a TLD present in the packaged IANA snapshot.",
+                    "maxLength": 253,
+                },
+            },
+            "required": ["domain"],
+            "additionalProperties": False,
+        },
+        "response_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$defs": {
+                "domain_match": {
+                    "type": "object",
+                    "properties": {
+                        "domain": {"type": "string"},
+                        "attribution": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                    },
+                    "required": ["domain", "attribution"],
+                },
+                "match_group": {
+                    "type": "object",
+                    "properties": {
+                        "count": {"type": "integer"},
+                        "matches": {
+                            "type": "array",
+                            "items": {"$ref": "#/$defs/domain_match"},
+                        },
+                        "matches_omitted": {"type": "boolean"},
+                    },
+                    "required": ["count", "matches", "matches_omitted"],
+                },
+            },
+            "type": "object",
+            "properties": {
+                "domain": {"type": "string"},
+                "matches": {
+                    "type": "object",
+                    "properties": {
+                        "sld_exact": {
+                            "$ref": "#/$defs/match_group",
+                            "description": "Bare domains with the exact input second-level label, across TLDs. All matches are included.",
+                        },
+                        "subdomains": {
+                            "$ref": "#/$defs/match_group",
+                            "description": "Subdomains using the exact input second-level label.",
+                        },
+                        "sld_contains": {
+                            "$ref": "#/$defs/match_group",
+                            "description": "Other names containing the input second-level label; searched for input labels of at least five characters.",
+                        },
+                        "permutations": {
+                            "type": "object",
+                            "description": "Each key is a permutation strategy; its value lists matching generated variants. For input labels of at least five characters, variants are searched in both the second-level label and subdomain text.",
+                            "additionalProperties": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "permutation": {"type": "string"},
+                                        "count": {"type": "integer"},
+                                        "matches": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/$defs/domain_match",
+                                            },
+                                        },
+                                        "matches_omitted": {
+                                            "type": "boolean",
+                                        },
+                                    },
+                                    "required": [
+                                        "permutation",
+                                        "count",
+                                        "matches",
+                                        "matches_omitted",
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    "required": [
+                        "sld_exact",
+                        "subdomains",
+                        "sld_contains",
+                        "permutations",
+                    ],
+                },
+                "omitted_permutation_count": {"type": "integer"},
+                "last_updated": {"type": "string"},
+                "source_count": {"type": "integer"},
+                "region": {"type": "string"},
+            },
+            "required": [
+                "domain",
+                "matches",
+                "omitted_permutation_count",
+                "last_updated",
+                "source_count",
+            ],
+        },
+        "response_summary": "Returns matches for one normalized domain. matches.sld_exact contains bare domains with the exact input second-level label across TLDs; subdomains contains names below that exact label; sld_contains contains other names with the label as a substring (searched for labels at least five characters); permutations groups generated variants by strategy. For input labels of at least five characters, permutation variants are searched in both second-level labels and subdomain text. Every match has a domain and attribution list. Groups include count, matches, and matches_omitted. Exact SLD matches are fully shown; other groups retain counts but omit lists above 42. The top-level omitted_permutation_count reports omitted permutation lists. last_updated is the database build time; source_count is the number of CSV files read; region is included when available. Invalid domains return HTTP 400; insufficient processing time returns 503.",
+        "limits": {
+            "max_domain_length": 253,
+            "required_dot_count": 1,
+            "max_displayed_matches_for_capped_groups": 42,
+            "exact_sld_matches_displayed_in_full": True,
+            "min_remaining_time_ms": 1500,
+        },
+        "agent_instructions": "Use GET https://api.lukach.io/osint/dns/{domain} for normal traffic; Route53 fails over from use1 (us-east-1) to usw2 (us-west-2). The use2 (us-east-2) URL is standalone. Use a regional URL when a specific region is requested: https://use1.api.lukach.io/osint/dns/{domain}, https://use2.api.lukach.io/osint/dns/{domain}, or https://usw2.api.lukach.io/osint/dns/{domain}. Supply exactly one ASCII or punycode domain with exactly one dot; subdomains, URLs, lists, and comma-separated input are not accepted. Input is normalized to lowercase and a trailing dot is removed. The TLD must be present in the packaged IANA snapshot. The response groups exact SLD matches, subdomains, containing names, and generated permutations. Exact SLD matches are fully shown; other sections may omit match lists above 42 while retaining counts. This API route is GET-only and does not expose an MCP tool. Authorized AWS Lambda callers can invoke dns in us-east-1, us-east-2, or us-west-2 with {\"domain\":\"example.com\"}.",
     }
 }
 
@@ -277,7 +762,7 @@ def _build_api_instructions_payload(endpoint_name: str) -> dict:
         logger.warning("Unknown endpoint requested: %s", endpoint_name)
         return {
             "error": "endpoint_not_found",
-            "message": f"Endpoint '{endpoint_name}' is not available. Available endpoints: {list(ENDPOINTS.keys())}",
+            "message": f"Endpoint '{endpoint_name}' is not available. Available endpoints: {sorted(ENDPOINTS)}",
         }
 
     logger.info("Serving API instructions for endpoint: %s", endpoint_name)
@@ -294,7 +779,7 @@ async def list_available_endpoints() -> str:
     Returns:
         A formatted JSON array of available endpoint names.
     """
-    endpoints_list = list(ENDPOINTS.keys())
+    endpoints_list = sorted(ENDPOINTS)
     logger.info("Listing available endpoints: %s", endpoints_list)
     return json.dumps({"available_endpoints": endpoints_list}, indent=2)
 
@@ -425,7 +910,7 @@ def _http_discovery_response(event: dict) -> dict | None:
             "service": "mcp-discovery-instruction-service",
             "status": "ok",
             "message": "Use this endpoint for API discovery metadata.",
-            "available_endpoints": list(ENDPOINTS.keys()),
+            "available_endpoints": sorted(ENDPOINTS),
             "tools": {
                 "list_available_endpoints": {
                     "description": "Lists endpoint names",
